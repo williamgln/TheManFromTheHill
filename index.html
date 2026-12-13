@@ -45,7 +45,7 @@ footer{position:fixed;bottom:10px;left:12px;right:12px;display:flex;justify-cont
 </style>
 <header><button id="snd">♪ sound off</button><button id="arcb">diary</button></header>
 <div id="grump" role="status"></div>
-<footer><div>next words at dawn<br><span id="count">--:--:--</span></div><button id="labb">test</button></footer>
+<footer><div>next words at dawn<br><span id="count">--:--:--</span></div></footer>
 <button id="zoom">▲ climb closer</button>
 <div id="items"></div>
 
@@ -500,7 +500,6 @@ $('arcx').onclick=()=>$('arc').classList.remove('on');
 $('prev').onclick=()=>$('pages').scrollBy({left:-step(),behavior:'smooth'});
 $('next').onclick=()=>$('pages').scrollBy({left:step(),behavior:'smooth'});
 addEventListener('keydown',e=>{if(!$('arc').classList.contains('on'))return;if(e.key==='ArrowLeft')$('prev').click();if(e.key==='ArrowRight')$('next').click();if(e.key==='Escape')$('arcx').click()});
-$('labb').onclick=()=>$('lab').classList.toggle('on');
 $('tsel').onchange=()=>acc=9;
 $('nq').onclick=()=>{offset++;play()};$('ufo').onclick=startUfo;$('rid').onclick=startRider;$('brd').onclick=startBirds;$('pt').onclick=startPtero;
 play();
