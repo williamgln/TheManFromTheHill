@@ -45,7 +45,7 @@ footer{position:fixed;bottom:10px;left:12px;right:12px;display:flex;justify-cont
 </style>
 <header><button id="snd">♪ sound off</button><button id="arcb">diary</button></header>
 <div id="grump" role="status"></div>
-<footer><div>next words at dawn<br><span id="count">--:--:--</span></div></footer>
+<footer><div>next words at dawn<br><span id="count">--:--:--</span></div><button id="shr">share ↗</button></footer>
 <button id="zoom">▲ climb closer</button>
 <div id="items"></div>
 
@@ -81,7 +81,13 @@ body.whisper #zoom,body.whisper footer,body.whisper header{visibility:hidden}
 #lab{right:12px;bottom:60px;width:240px;font-size:18px}
 #lab label{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 #lab button{width:100%;margin-top:6px}
+#story{position:fixed;inset:0;z-index:9;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#05040f;padding:16px}
+#story.on{display:flex}
+#story img{max-height:72%;max-width:100%;border:3px solid #fff}
+#story div{display:flex;gap:10px}
+#story small{font-size:17px;text-align:center;max-width:300px}
 </style>
+<div id="story" role="dialog" aria-label="Share today's words"><img id="simg" alt=""><div><button class="pill" id="sgo">share</button><button class="pill" id="ssave">save</button><button class="pill" id="sx">close</button></div><small>Instagram &gt; Story, then add the link sticker.</small></div>
 <div id="arc" role="dialog" aria-label="His diary"><header><img class="face" alt=""><h2>HIS DIARY</h2></header><div id="pages"></div><div id="nav"><button id="prev">&lt; older</button><button id="arcx">close</button><button id="next">newer &gt;</button></div></div>
 <div id="psst" role="status"><b>just for you · tap to leave</b><span></span></div>
 <div class="panel" id="lab">
@@ -316,12 +322,12 @@ const PH={night:['#0c0e24','#181a40','#2f2c5c','#58477a','#3d3868','#2a2850','#1
  day:['#3766b4','#568cd0','#8dbbe4','#e4ecd6','#9bb9cc','#7199a4','#4d7868','#fff0d0','#fff5e2','#5a6a4a',1],
  sunset:['#413368','#8d4f78','#dd7560','#ffbf70','#a8607c','#70426a','#46294c','#ffa066','#ffae80','#4a2a40',.85]};
 const keys=[[0,'night'],[5.3,'night'],[6.8,'dawn'],[9,'day'],[15.6,'day'],[17.2,'sunset'],[19,'night'],[24,'night']];
-let skyKey='',night=false;
+let skyKey='',night=false,skyCanvas=null;
 const bayer=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
 function paintSky(cols){const c=document.createElement('canvas');c.width=4;c.height=150;const x=c.getContext('2d'),stops=[0,.28,.5,.68];
   for(let y=0;y<150;y++){const v=y/149;let i=0;while(i<2&&v>stops[i+1])i++;const k=Math.max(0,Math.min(1,(v-stops[i])/(stops[i+1]-stops[i])));
     for(let px=0;px<4;px++){const step=Math.min(6,Math.floor(k*6+(bayer[(y%4)*4+px]+.5)/16))/6;x.fillStyle='#'+cols[i].clone().lerp(cols[i+1],step).getHexString();x.fillRect(px,y,1,1)}}
-  document.body.style.background=`url(${c.toDataURL()}) 0 0/16px 100% repeat-x`}
+  skyCanvas=c;document.body.style.background=`url(${c.toDataURL()}) 0 0/16px 100% repeat-x`}
 function sky(){
   const h=hour();let i=1;while(keys[i][0]<h)i++;const a=keys[i-1],b=keys[i],k=(h-a[0])/(b[0]-a[0]),A=PH[a[1]],Bp=PH[b[1]];
   const C=j=>new THREE.Color(A[j]).lerp(new THREE.Color(Bp[j]),k),power=A[10]+(Bp[10]-A[10])*k;
@@ -502,6 +508,38 @@ $('next').onclick=()=>$('pages').scrollBy({left:step(),behavior:'smooth'});
 addEventListener('keydown',e=>{if(!$('arc').classList.contains('on'))return;if(e.key==='ArrowLeft')$('prev').click();if(e.key==='ArrowRight')$('next').click();if(e.key==='Escape')$('arcx').click()});
 $('tsel').onchange=()=>acc=9;
 $('nq').onclick=()=>{offset++;play()};$('ufo').onclick=startUfo;$('rid').onclick=startRider;$('brd').onclick=startBirds;$('pt').onclick=startPtero;
+/* story card 1080x1920 */
+let storyFile=null,storyUrl='';
+function snapScene(){
+  const pos=cam.position.clone(),shown=marks.map(m=>m.visible),old=snap.value.clone();
+  ren.setSize(270,480,false);cam.aspect=9/16;cam.updateProjectionMatrix();snap.value.set(150,267);
+  cam.position.set(0,6,62);cam.lookAt(0,5,0);marks.forEach(m=>m.visible=false);ren.render(scene,cam);
+  const c=document.createElement('canvas');c.width=1080;c.height=1920;const x=c.getContext('2d');x.imageSmoothingEnabled=false;
+  for(let i=0;i<1080;i+=64)x.drawImage(skyCanvas,i,0,64,1920);
+  x.drawImage(canvas,0,0,1080,1920);
+  marks.forEach((m,i)=>m.visible=shown[i]);cam.position.copy(pos);resize();snap.value.copy(old);
+  return [c,x];
+}
+async function makeStory(){
+  try{await Promise.all([document.fonts.load('96px VT323'),document.fonts.load('700 48px Silkscreen')])}catch(e){}
+  if(!skyCanvas)sky();
+  const [c,x]=snapScene();
+  const write=(t,y,font,col='#fff')=>{x.font=font;x.textAlign='center';x.fillStyle='#10183a';[[6,6],[-3,0],[3,0],[0,-3],[0,3]].forEach(([a,b])=>x.fillText(t,540+a,y+b));x.fillStyle=col;x.fillText(t,540,y)};
+  write('THE MAN FROM THE HILL',240,'700 52px Silkscreen, monospace');
+  write('says:',310,'48px VT323, monospace');
+  let size=116,lines;
+  do{size-=8;x.font=size+'px VT323, monospace';lines=[''];qFor(today+offset).split(' ').forEach(w=>{const l=lines[lines.length-1],n=l?l+' '+w:w;if(x.measureText(n).width>900&&l)lines.push(w);else lines[lines.length-1]=n})}while(lines.length*size>340&&size>60);
+  lines.forEach((l,i)=>write(l,430+i*size,size+'px VT323, monospace'));
+  const h=location.hostname,site=!h||h==='localhost'||/github\.io$|claude/.test(h)?'themanfromthehill.com':h.replace(/^www\./,'');
+  write(site,1640,'700 40px Silkscreen, monospace');
+  c.toBlob(b=>{storyFile=new File([b],'the-man-from-the-hill.png',{type:'image/png'});URL.revokeObjectURL(storyUrl);storyUrl=URL.createObjectURL(b);
+    $('simg').src=storyUrl;$('sgo').style.display=navigator.canShare&&navigator.canShare({files:[storyFile]})?'':'none';$('story').classList.add('on')},'image/png');
+}
+$('shr').onclick=()=>{if(carry<0){setClose(false);makeStory()}};
+$('sgo').onclick=()=>navigator.share({files:[storyFile]}).catch(e=>{if(e.name!=='AbortError')$('ssave').click()});
+$('ssave').onclick=()=>{const a=document.createElement('a');a.href=storyUrl;a.download=storyFile.name;a.click()};
+$('sx').onclick=()=>$('story').classList.remove('on');
+
 play();
 </script>
 </body>
